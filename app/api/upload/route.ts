@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server'
 import { ASSET_BUCKET, storageObjectPath } from '@/lib/storage'
 import { requireUser } from '@/lib/supabase/server'
 import { findCategory } from '@/lib/taxonomy'
-import { classifySelection, isUuid, selectionError } from '@/lib/uploads'
+import { classifySelection, fileExtension, isUuid, selectionError } from '@/lib/uploads'
 
 export const dynamic = 'force-dynamic'
 
 type SubmittedFile = {
   relativePath?: unknown
   mime?: unknown
+  objectId?: unknown
 }
 
 export async function POST(request: Request) {
@@ -33,15 +34,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: category ? '分类无效' : '请选择分类' }, { status: 400 })
   }
 
+  if (files.some((file) => !isUuid(file.objectId))) {
+    return NextResponse.json({ error: '存储路径无效' }, { status: 400 })
+  }
+  if (new Set(files.map((file) => file.objectId)).size !== files.length) {
+    return NextResponse.json({ error: '存储路径重复' }, { status: 400 })
+  }
+
   const classified = classifySelection(files)
   const problem = selectionError(classified)
   if (problem || !classified.primary) return NextResponse.json({ error: problem ?? '没有可保存的文件' }, { status: 400 })
 
+  const objectIds = new Map(files.map((file) => [file.relativePath, file.objectId]))
   const title = (titleInput || classified.title).slice(0, 200)
-  const stored = classified.accepted.map((file) => ({
-    ...file,
-    path: storageObjectPath(auth.auth.userId, assetId, file.relativePath),
-  }))
+  const stored = []
+  for (const file of classified.accepted) {
+    const objectId = objectIds.get(file.relativePath)
+    if (!objectId) return NextResponse.json({ error: '存储路径无效' }, { status: 400 })
+    stored.push({
+      ...file,
+      path: storageObjectPath(auth.auth.userId, assetId, objectId, fileExtension(file.relativePath)),
+    })
+  }
 
   for (const file of stored) {
     const { error } = await auth.auth.supabase.storage.from(ASSET_BUCKET).createSignedUrl(file.path, 30)
@@ -89,5 +103,9 @@ function readFile(value: unknown) {
   if (!value || typeof value !== 'object') return []
   const record = value as SubmittedFile
   if (typeof record.relativePath !== 'string') return []
-  return [{ relativePath: record.relativePath, mime: typeof record.mime === 'string' ? record.mime : undefined }]
+  return [{
+    relativePath: record.relativePath,
+    mime: typeof record.mime === 'string' ? record.mime : undefined,
+    objectId: typeof record.objectId === 'string' ? record.objectId : '',
+  }]
 }

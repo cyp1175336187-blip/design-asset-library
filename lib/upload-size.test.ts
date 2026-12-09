@@ -63,6 +63,15 @@ describe('upload size', () => {
   it('formats whole megabytes without a trailing decimal', () => {
     assert.equal(formatByteSize(50 * MB), '50 MB')
   })
+
+  it('explains an invalid storage key with the original file name', () => {
+    const message = storageSizeMessage(
+      'Invalid key: 20e0940f-24bb-43dc-8f1d-7a2be5062178/2485dd58-1dd9-456b-9633-89bcbcedcc07/buygogo (banner).psd',
+      { name: 'buygogo (banner).psd', size: 1024 },
+    )
+    assert.match(message, /buygogo \(banner\)\.psd/)
+    assert.doesNotMatch(message, /Invalid key/)
+  })
 })
 
 describe('upload category link', () => {

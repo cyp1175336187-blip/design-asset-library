@@ -35,7 +35,7 @@ Next.js App Router 站点。登录、资产元数据和上传文件都放在 Sup
 
 登录后打开「上传」，选择一个或多个文件。只选择 jpg、jpeg、png、webp 时，每张图片各自成为一条资产，并作为封面。如果同一次选择里包含 psd、fig、figma、otf、ttf、svg 等源文件，这些文件仍保存为**一条**资产：源文件是主文件，图片是预览。不能选择文件夹；把文件夹拖进上传框也会被拒绝，不会递归上传其中的文件。
 
-支持 `otf`、`ttf`、`svg`、`psd`、`fig`、`figma`，以及 `png`、`jpg`、`jpeg`、`webp`。主文件优先取设计源文件（otf、ttf、psd、fig、figma），预览优先取位图；只有 svg 时，svg 同时作为预览和主文件。文件写入 Storage 的 `{用户 id}/{资产 id}/{文件名}`，不再保留文件夹层级。元数据仍写入 `assets`（`files`、主文件 `file_path`、预览 `preview_path`）。标签先按文件名拆分，详情页可以改标签、备注和说明。同一次选择里文件名不能重复，不支持的格式会阻止本次上传。
+支持 `otf`、`ttf`、`svg`、`psd`、`fig`、`figma`，以及 `png`、`jpg`、`jpeg`、`webp`。主文件优先取设计源文件（otf、ttf、psd、fig、figma），预览优先取位图；只有 svg 时，svg 同时作为预览和主文件。文件写入 Storage 的 `{用户 id}/{资产 id}/{随机编号}.{扩展名}`。界面标题、文件列表和下载文件名仍使用原来的文件名，存储路径不再直接使用原文件名。元数据仍写入 `assets`（`files`、主文件 `file_path`、预览 `preview_path`）。标签先按文件名拆分，详情页可以改标签、备注和说明。同一次选择里文件名不能重复，不支持的格式会阻止本次上传。
 
 下载主文件时会签发短期链接，并把 `download_count` 加一。
 
