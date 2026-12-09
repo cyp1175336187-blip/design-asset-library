@@ -40,6 +40,9 @@ const SIZE_ERROR = /maximum allowed size|entitytoolarge|payload too large/i
 const STATED_LIMIT = /\((\d+(?:\.\d+)?\s*(?:bytes|B|KB|MB|GB|TB))\)/i
 
 export function storageSizeMessage(message: string, file: { name: string; size: number }) {
+  if (/invalid key/i.test(message)) {
+    return `「${file.name}」无法写入存储。文件名仍会保留，请重试。`
+  }
   if (!SIZE_ERROR.test(message)) return message
   const stated = message.match(STATED_LIMIT)
   const limit = stated

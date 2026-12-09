@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { storageObjectPath } from './storage.ts'
+import { isSafeStorageKey, storageObjectPath } from './storage.ts'
 import {
   acceptAttribute,
   classifySelectedFiles,
@@ -66,9 +66,20 @@ describe('single and multiple files', () => {
     assert.equal(result.preview?.originalName, 'cover.png')
     assert.equal(result.preview?.role, 'preview')
     assert.equal(result.accepted.find((file) => file.originalName === 'extra.ttf')?.role, 'source')
+    const ownerId = '20e0940f-24bb-43dc-8f1d-7a2be5062178'
+    const assetId = '2485dd58-1dd9-456b-9633-89bcbcedcc07'
+    const objectIds = [
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    ]
     assert.deepEqual(
-      result.accepted.map((file) => storageObjectPath('user', 'asset', file.relativePath)),
-      ['user/asset/cover.png', 'user/asset/Brand.otf', 'user/asset/extra.ttf'],
+      result.accepted.map((file, index) => storageObjectPath(ownerId, assetId, objectIds[index] ?? '', file.extension)),
+      [
+        `${ownerId}/${assetId}/${objectIds[0]}.png`,
+        `${ownerId}/${assetId}/${objectIds[1]}.otf`,
+        `${ownerId}/${assetId}/${objectIds[2]}.ttf`,
+      ],
     )
     assert.equal(selectionSummary(result), '这 3 个文件会保存为同一条资产「Brand」。主文件：Brand.otf。预览：cover.png。')
   })
@@ -142,6 +153,41 @@ describe('poster assets', () => {
     assert.match(message ?? '', /海报二\.jpg/)
     assert.match(message ?? '', /重新上传/)
     assert.match(partialUploadMessage(0, [{ name: '海报一.jpg', message: '上传失败' }]) ?? '', /没有创建资产/)
+  })
+})
+
+describe('storage keys', () => {
+  const ownerId = '20e0940f-24bb-43dc-8f1d-7a2be5062178'
+  const assetId = '2485dd58-1dd9-456b-9633-89bcbcedcc07'
+  const objectId = '11111111-1111-4111-8111-111111111111'
+  const otherObjectId = '22222222-2222-4222-8222-222222222222'
+
+  it('keeps buygogo (banner).psd as the visible name and stores a safe key', () => {
+    const name = 'buygogo (banner).psd'
+    const result = classifySelection([{ relativePath: name }])
+    assert.equal(result.primary?.originalName, name)
+    assert.equal(result.title, 'buygogo (banner)')
+    const path = storageObjectPath(ownerId, assetId, objectId, result.primary?.extension ?? '')
+    assert.equal(path, `${ownerId}/${assetId}/${objectId}.psd`)
+    assert.equal(isSafeStorageKey(path), true)
+    assert.equal(isSafeStorageKey(`${ownerId}/${assetId}/${name}`), true)
+    assert.notEqual(path, `${ownerId}/${assetId}/${name}`)
+  })
+
+  it('keeps Chinese names and fullwidth parentheses out of the storage key', () => {
+    for (const name of ['海报（一）.jpg', 'buygogo（banner）.psd', 'my font preview.png']) {
+      const result = classifySelection([{ relativePath: name }])
+      assert.equal(result.primary?.originalName, name)
+      const path = storageObjectPath(ownerId, assetId, objectId, result.primary?.extension ?? '')
+      assert.equal(isSafeStorageKey(path), true)
+      assert.equal(path.includes(name), false)
+    }
+    assert.equal(isSafeStorageKey(`${ownerId}/${assetId}/海报（一）.jpg`), false)
+    assert.equal(isSafeStorageKey(`${ownerId}/${assetId}/buygogo（banner）.psd`), false)
+    assert.notEqual(
+      storageObjectPath(ownerId, assetId, objectId, 'psd'),
+      storageObjectPath(ownerId, assetId, otherObjectId, 'psd'),
+    )
   })
 })
 

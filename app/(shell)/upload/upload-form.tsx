@@ -183,10 +183,11 @@ export function UploadForm({ configuredMaxBytes = null }: { configuredMaxBytes?:
       const uploaded: string[] = []
       setProgress(`正在创建 ${index + 1}/${plans.length}：${plan.primary.originalName}`)
       try {
+        const objectIds = new Map(plan.accepted.map((item) => [item.relativePath, crypto.randomUUID()]))
         for (const item of plan.accepted) {
           const file = filesByPath.get(item.relativePath)
           if (!file) throw new Error(`找不到 ${item.originalName}`)
-          const path = storageObjectPath(userData.user.id, assetId, item.relativePath)
+          const path = storageObjectPath(userData.user.id, assetId, objectIds.get(item.relativePath) ?? '', item.extension)
           const { error: uploadError } = await supabase.storage.from(ASSET_BUCKET).upload(path, file, {
             contentType: item.mime,
             upsert: false,
@@ -201,7 +202,11 @@ export function UploadForm({ configuredMaxBytes = null }: { configuredMaxBytes?:
             assetId,
             category,
             title: plan.title,
-            files: plan.accepted.map((file) => ({ relativePath: file.relativePath, mime: file.mime })),
+            files: plan.accepted.map((file) => ({
+              relativePath: file.relativePath,
+              mime: file.mime,
+              objectId: objectIds.get(file.relativePath),
+            })),
           }),
         })
         const body = (await response.json()) as { id?: string; error?: string }
