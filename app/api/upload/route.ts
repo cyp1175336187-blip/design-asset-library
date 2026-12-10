@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { ASSET_BUCKET, storageObjectPath } from '@/lib/storage'
 import { requireUser } from '@/lib/supabase/server'
 import { findCategory } from '@/lib/taxonomy'
-import { classifySelection, fileExtension, isUuid, selectionError } from '@/lib/uploads'
+import { classifySelection, fileExtension, isUuid, planAssets, selectionError } from '@/lib/uploads'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,10 +45,15 @@ export async function POST(request: Request) {
   const problem = selectionError(classified)
   if (problem || !classified.primary) return NextResponse.json({ error: problem ?? '没有可保存的文件' }, { status: 400 })
 
+  const [plan, ...extraPlans] = planAssets(classified)
+  if (!plan || extraPlans.length > 0) {
+    return NextResponse.json({ error: '每个文件需要单独保存为一条资产。' }, { status: 400 })
+  }
+
   const objectIds = new Map(files.map((file) => [file.relativePath, file.objectId]))
-  const title = (titleInput || classified.title).slice(0, 200)
+  const title = (titleInput || plan.title).slice(0, 200)
   const stored = []
-  for (const file of classified.accepted) {
+  for (const file of plan.accepted) {
     const objectId = objectIds.get(file.relativePath)
     if (!objectId) return NextResponse.json({ error: '存储路径无效' }, { status: 400 })
     stored.push({
@@ -64,15 +69,15 @@ export async function POST(request: Request) {
     }
   }
 
-  const primary = stored.find((file) => file.relativePath === classified.primary?.relativePath) ?? stored[0]
-  const preview = classified.preview ? stored.find((file) => file.relativePath === classified.preview?.relativePath) ?? null : null
+  const primary = stored.find((file) => file.relativePath === plan.primary.relativePath) ?? stored[0]
+  const preview = plan.preview ? stored.find((file) => file.relativePath === plan.preview?.relativePath) ?? null : null
   const { error } = await auth.auth.supabase.from('assets').insert({
     id: assetId,
     title,
     description: '',
     intro: '',
     category,
-    tags: classified.tags,
+    tags: plan.tags,
     remark: '',
     platform: '',
     version: '',

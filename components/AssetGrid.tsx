@@ -91,7 +91,7 @@ function EmptyAssets({ message, categoryId }: { message: string; categoryId?: st
       <EmptyMark />
       <h2 className="mt-5 text-lg font-semibold text-ink">{message}</h2>
       <p className="mt-2 max-w-md text-sm leading-6 text-muted">
-        上传后会显示在这里。一次可以选择一个或多个文件，并保存为同一条资产；不能上传文件夹。
+        上传后会显示在这里。一次可以选择一个或多个文件，每个文件单独成为一条资产；不能上传文件夹。
       </p>
       <Link href={uploadHref(categoryId)} className={`${primaryButtonClass} mt-6`}>
         上传资产
