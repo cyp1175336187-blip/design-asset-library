@@ -87,8 +87,9 @@ describe('upload page copy', () => {
   it('keeps one short explanation and the size check', () => {
     const page = readFileSync(new URL('../app/(shell)/upload/page.tsx', import.meta.url), 'utf8')
     const form = readFileSync(new URL('../app/(shell)/upload/upload-form.tsx', import.meta.url), 'utf8')
-    assert.match(page, /同一条资产/)
+    assert.match(page, /每个文件各自成为一条资产/)
     assert.match(page, /拖入文件夹会被拒绝/)
+    assert.doesNotMatch(page, /同一条资产/)
     assert.doesNotMatch(page, /设计源文件作为主文件/)
     assert.match(form, /uploadSizeError/)
     assert.match(form, /storageSizeMessage/)

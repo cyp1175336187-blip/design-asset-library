@@ -137,7 +137,8 @@ export function classifySelectedFiles(files: SelectedFileInput[]) {
   return classifySelection(files.map((file) => ({ relativePath: file.name, mime: file.mime })))
 }
 
-// One submission is one asset. A path with a directory segment is rejected whole.
+// A directory path rejects the whole selection. Accepted files stay in one selection for validation;
+// planAssets then stores each file as its own asset.
 export function classifySelection(files: { relativePath: string; mime?: string }[]): ClassifiedSelection {
   const accepted: ClassifiedFile[] = []
   let directoryPath: string | null = null
@@ -220,20 +221,6 @@ export type AssetPlan = {
 
 export function planAssets(selection: ClassifiedSelection): AssetPlan[] {
   if (selectionError(selection) || !selection.primary) return []
-  const separatePosters =
-    selection.accepted.length > 1 &&
-    selection.accepted.every((file) => (PREVIEW_EXTENSIONS as readonly string[]).includes(file.extension))
-  if (!separatePosters) {
-    return [
-      {
-        accepted: selection.accepted,
-        title: selection.title,
-        primary: selection.primary,
-        preview: selection.preview,
-        tags: selection.tags,
-      },
-    ]
-  }
   return selection.accepted.flatMap((file) => {
     const single = classifySelection([{ relativePath: file.relativePath, mime: file.mime }])
     if (!single.primary) return []
@@ -264,20 +251,20 @@ export function filesToRetry(allNames: string[], failedNames: string[]) {
 export function selectionSummary(result: ClassifiedSelection) {
   if (!result.primary) return null
   const plans = planAssets(result)
+  const plan = plans[0]
+  if (!plan) return null
   if (plans.length > 1) {
-    const names = plans.map((plan) => plan.primary.originalName)
+    const names = plans.map((item) => item.primary.originalName)
     const shown = names.slice(0, 4).join('、')
-    const suffix = names.length > 4 ? ` 等 ${names.length} 张` : ''
-    return `将创建 ${plans.length} 条资产，每张图片单独有封面：${shown}${suffix}。`
+    const suffix = names.length > 4 ? ` 等 ${names.length} 个文件` : ''
+    return `将创建 ${plans.length} 条资产，每个文件单独一条：${shown}${suffix}。`
   }
-  const count = result.accepted.length
-  const lead = count === 1 ? '这个文件会保存为同一条资产' : `这 ${count} 个文件会保存为同一条资产`
-  const titled = `${lead}「${result.title}」`
-  if (count === 1 && result.preview?.relativePath === result.primary.relativePath) {
+  const titled = `这个文件会保存为同一条资产「${plan.title}」`
+  if (plan.preview?.relativePath === plan.primary.relativePath) {
     return `${titled}，并作为预览图。`
   }
-  const preview = result.preview ? `预览：${result.preview.originalName}。` : '没有单独的预览图。'
-  return `${titled}。主文件：${result.primary.originalName}。${preview}`
+  const preview = plan.preview ? `预览：${plan.preview.originalName}。` : '没有单独的预览图。'
+  return `${titled}。主文件：${plan.primary.originalName}。${preview}`
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
